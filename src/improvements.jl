@@ -24,13 +24,13 @@ equations
 
 See also [`sym_der`](@ref), [`Boundary`](@ref)
 """
-function v_imp(vivi::AbstractVector{T},vit0i::AbstractVector{T},::Type{Open}; cv) where {T}
-    der_vt = [zero(T);sym_der(vit0i[2:end-1],Open);zero(T)]
+function v_imp(vivi::AbstractVector{T}, vit0i::AbstractVector{T}, b::Open; cv) where T
+    der_vt = [zero(T); sym_der(vit0i[2:end-1],b); zero(T)]
     return vivi.-2cv*der_vt
 end
 
-function v_imp(vivi::AbstractVector{T},vit0i::AbstractVector{T},::Type{Periodic}; cv) where {T}
-    der_vt = sym_der(vit0i,Periodic)
+function v_imp(vivi::AbstractVector{T}, vit0i::AbstractVector{T}, b::Periodic; cv) where {T}
+    der_vt = sym_der(vit0i,b)
     return vivi.-2cv*der_vt
 end
 
@@ -41,8 +41,9 @@ function v_imp(vivi::AbstractVector{T},
                v2t12::AbstractVector{T},
                v2t23::AbstractVector{T},
                v3t13::AbstractVector{T},
-               v3t23::AbstractVector{T}, ::Type{B};
-               cv,L=1,theta1,thet2) where {T, B<:AbstractBC}
+               v3t23::AbstractVector{T},
+               B::AbstractBC;
+               cv,L=1,theta1,thet2) where T
     p = (theta1.-theta2)/L
     imp = v_imp(vivi,vit0i,B,cv=cv)
     all(pp==0 for pp in p) && return imp
@@ -52,27 +53,27 @@ function v_imp(vivi::AbstractVector{T},
     return imp .-2cv*aux
 end
 
-function v_imp(vivi::T, vit0i::T, ::Type{B};cv)::T where {T<: AbstractCorr, B<:AbstractBC}
-    imp =v_imp(vivi.obs,vit0i.obs,B,cv=cv)
+function v_imp(vivi::T, vit0i::T, B::AbstractBC;cv)::T where {T<:AbstractCorr}
+    imp =v_imp(vivi.obs,vit0i.obs,B(),cv=cv)
     return ObsIO.__update__(vv,obs=imp)
 end
 
 function v_imp(vivi::T, vit0i::T, v1t12::T,
                v1t13::T, v2t12::T, v2t23::T,
-               v3t13::T, v3t23::T,::Type{BC};
-               cv,L=1,theta1=nothing,theta2=nothing)::T where {T<: AbstractCorr, BC<:AbstractBC}
+               v3t13::T, v3t23::T,BC::AbstractBC;
+               cv,L=1,theta1=nothing,theta2=nothing)::T where {T<: AbstractCorr}
     isnothing(theta1) && (theta1 = theta(vivi)[1])
     isnothing(theta2) && (theta2 = theta(vivi)[2])
     imp = v_imp(vivi.obs, vit0i.obs,
                 v1t12.obs,v1t13.obs,
                 v2t12.obs,v2t23.obs,
-                v3t13.obs,v3t23.obs,BC,
+                v3t13.obs,v3t23.obs,BC(),
                 cv=cv,L=L,theta1=theta1,theta2=theta2)
     return ObsIO.__update__(vv,obs=imp)
 end
 
 function v_imp(vivi::Corr{N,B,T}, vit0i::Corr{N,B,T}; cv) where {N, B<:AbstractBC,T}
-    imp =v_imp(vivi.obs,vit0i.obs,B,cv=cv)
+    imp =v_imp(vivi.obs,vit0i.obs,B(),cv=cv)
     return ObsIO.__update__(vivi,obs=imp)
 end
 
@@ -87,7 +88,7 @@ function v_imp(vivi::Corr{N,B,T}, vit0i::Corr{N,B,T},
     imp = v_imp(vivi.obs, vit0i.obs,
                 v1t12.obs,v1t13.obs,
                 v2t12.obs,v2t23.obs,
-                v3t13.obs,v3t23.obs,B,
+                v3t13.obs,v3t23.obs,B(),
                 cv=cv,L=L,theta1=theta1,theta2=theta2)
     return ObsIO.__update__(vv,obs=imp)
 end
@@ -107,24 +108,23 @@ Improve the correlator G_{PA_0} according to the equation
 
 See also [`sym_der`](@ref), [`Boundary`](@ref)
 """
-function pa0_imp(pa0::AbstractVector{T}, pp::AbstractVector{T},::Type{Open}; ca) where T
-    der_p= [zero(T); sym_der(pp[2:end-1],Open); zero(T)]
+function pa0_imp(pa0::AbstractVector{T}, pp::AbstractVector{T},B::Open; ca) where T
+    der_p= [zero(T); sym_der(pp[2:end-1],B); zero(T)]
     return pa0.-ca.*der_p
 end
 
-function pa0_imp(pa0, pp,::Type{Periodic}; ca)
-    der_p=sym_der(pp,Periodic)
+function pa0_imp(pa0, pp, B::Periodic; ca)
+    der_p=sym_der(pp,B)
     return pa0.-ca.*der_p
 end
 
-
-function pa0_imp(pa0::T, pp::T, ::Type{B}; ca)::T where {T<:AbstractCorr, B<:AbstractBC}
+function pa0_imp(pa0::T, pp::T, B::AbstractBC; ca)::T where {T<:AbstractCorr}
     imp = pa0_imp(pa0.obs,pp.obs,B,ca=ca)
     return ObsIO.__update__(pa0,obs=imp)
 end
 
 function pa0_imp(pa0::Corr{N,B,T}, pp::Corr{N,B,T};ca) where {N,B<:AbstractBC,T}
-     imp = pa0_imp(pa0.obs,pp.obs,B,ca=ca)
+     imp = pa0_imp(pa0.obs,pp.obs,B(),ca=ca)
     return ObsIO.__update__(pa0,obs=imp)
 end
 
@@ -142,25 +142,22 @@ Improve the correlator G_{A_0 A_0} according to the equation
 
 See also [`sym_der`](@ref), [`Boundary`](@ref)
 """
-function a0a0_imp(a0a0::AbstractVector{T}, pa0::AbstractVector{T}, ::Type{Open}; ca) where T
-    der_pa0 = [zero(T);sym_der(pa0[2:end-1],Open); zero(T)]
+function a0a0_imp(a0a0::AbstractVector{T}, pa0::AbstractVector{T}, b::Open; ca) where T
+    der_pa0 = [zero(T);sym_der(pa0[2:end-1],b); zero(T)]
     return a0a0 .- (2*ca).*der_pa0
 end
 
-function a0a0_imp(a0a0::AbstractVector{T}, pa0::AbstractVector{T}, ::Type{Periodic}; ca) where T
-    der_pa0 = sym_der(pa0,Periodic)
+function a0a0_imp(a0a0::AbstractVector{T}, pa0::AbstractVector{T},b::Periodic; ca) where T
+    der_pa0 = sym_der(pa0,b)
     return a0a0 .- (2*ca).*der_pa0
 end
 
-function a0a0_imp(a0a0::T, pa0::T,::Type{B}; ca) where{ T<:AbstractCorr, B<:AbstractBC}
+function a0a0_imp(a0a0::T, pa0::T,B::AbstractBC; ca)::T where{T<:AbstractCorr}
     imp = a0a0_imp(a0a0.obs,pa0.obs,B,ca=ca)
     return ObsIO.__update__(a0a0,obs=imp)
 end
 
-function a0a0_imp(a0a0::Corr{N,B,T}, pa0::Corr{N,B,T}; ca ) where{N,B<:AbstractBC,T}
-    imp = a0a0_imp(a0a0.obs,pa0.obs,B,ca=ca)
-    return ObsIO.__update__(a0a0,obs=imp)
-end
+a0a0_imp(a0a0::Corr{N,B,T}, pa0::Corr{N,B,T}; ca) where{N,B<:AbstractBC,T} = a0a0_imp(a0a0,pa0,B(),ca=ca)
 
 @doc """
      pv_imp(pv,pt...;cv,L::Int64=1,theta1, theta2, bnd::Boundary = open)
@@ -187,19 +184,19 @@ Compute the improved G_{PV} =  1/3 \\sum_{k=1}^3G_{PV_i} correlator according to
 See also [`sym_der`](@ref), [`Boundary`](@ref)
             """
 
-function pv_imp(pvi, pt0i,::Type{Open}; cv,real::Bool)
+function pv_imp(pvi, pt0i,b::Open; cv,real::Bool)
     T = eltype(pvi)
-    der_pt = [zero(T);sym_der(pt0i[2:end-1],Open); zero(T)]
+    der_pt = [zero(T);sym_der(pt0i[2:end-1],b); zero(T)]
     return pvi .- cv.*der_pt # we only have access to T_{0i}, but we want T_{i0}
 end
 
-function pv_imp(pvi, pt0i,::Type{Periodic};cv,real::Bool)
-    der_pt = sym_der(pt0i,Periodic)
+function pv_imp(pvi, pt0i,b::Periodic;cv,real::Bool)
+    der_pt = sym_der(pt0i,b)
     return pvi .- cv.*der_pt # we only have access to T_{0i}, but we want T_{i0}
 end
 
-function pv_imp(pv,pt0i,pt12,pt13,pt23,::Type{B}; cv,L::Int64=1,theta1, theta2,real::Bool) where {B<:AbstractBC}
-    imp = pv_imp(pv.pt01,B,cv=cv,real=real)
+function pv_imp(pv,pt0i,pt12,pt13,pt23,b::AbstractBC; cv,L::Int64=1,theta1, theta2,real::Bool)
+    imp = pv_imp(pv.pt01, b, cv=cv, real=real)
     p = (theta1.-theta2)./L
     (all(p.==0) || all(p[2:end].==p[1]) ) && return imp
     aux  = -sin(p[1])*(pt12+pt13)
@@ -208,16 +205,16 @@ function pv_imp(pv,pt0i,pt12,pt13,pt23,::Type{B}; cv,L::Int64=1,theta1, theta2,r
     return real ? imp .+ cv.*aux./3 : imp .- cv.*aux./3
 end
 
-function pv_imp(pvi::T, pt0i::T, ::Type{B}; cv,real::Bool)::T where {T<:AbstractCorr,B<:AbstractBC}
+function pv_imp(pvi::T, pt0i::T, B::AbstractBC; cv,real::Bool)::T where {T<:AbstractCorr}
     imp = pv_imp(pvi.obs,pt0i.obs,B,cv=cv,real=real)
     return ObsIO.__update__(pvi,obs=imp)
 end
 
-function pv_imp(pv::T, pt0i::T, pt12::T, pt13::T, pt23::T, ::Type{B}; cv, L=1, theta1=nothing,theta2=nothing,real::Bool)::T where {T<:AbstractCorr, B<:AbstractBC}
+function pv_imp(pv::T, pt0i::T, pt12::T, pt13::T, pt23::T, b::AbstractBC; cv, L=1, theta1=nothing,theta2=nothing,real::Bool)::T where {T<:AbstractCorr, }
     isnothing(theta1) && (theta1 = theta(pv)[1])
     isnothing(theta2) && (theta2 = theta(pv)[2])
     imp =  pv_imp(pv.obs, pt0i.obs, pt12.obs,
-                  pt13.obs, pt23.obs,B,
+                  pt13.obs, pt23.obs,b,
                   cv=cv,L=L, theta1=theta1, theta2=theta2,real=real)
     return ObsIO.__update__(pv,obs=imp)
 end
@@ -227,13 +224,13 @@ function pv_imp(pv::Corr{N,B,T}, pt0i::Corr{N,B,T}, pt12::Corr{N,B,T}, pt13::Cor
     isnothing(theta1) && (theta1 = theta(pv)[1])
     isnothing(theta2) && (theta2 = theta(pv)[2])
     imp =  pv_imp(pv.obs, pt0i.obs, pt12.obs,
-                  pt13.obs, pt23.obs,B,
+                  pt13.obs, pt23.obs,B(),
                   cv=cv,L=L, theta1=theta1, theta2=theta2,real=real)
     return ObsIO.__update__(pv,obs=imp)
 end
 
 function pv_imp(pvi::Corr{N,B,T}, pt0i::Corr{N,B,T}; cv,real::Bool) where {N,B<:AbstractBC,T}
-    imp = pv_imp(pvi.obs,pt0i.obs,B,cv=cv,real=real)
+    imp = pv_imp(pvi.obs,pt0i.obs,B(),cv=cv,real=real)
     return ObsIO.__update__(pvi,obs=imp)
 end
 
@@ -277,19 +274,17 @@ function pv0_imp(pv0, pt0i; theta1::Real,theta2::Real, cv,L::Int64=1,real::Bool)
     return real ? pv0.+cv.*aux : pv0.-cv.*aux
 end
 
-function pv0_imp(pv0::T, pt01::T, pt02::T, pt03::T, ::Type{B}; cv,L=1,theta1 = nothing, theta2 = nothing,real::Bool)::T where {T<:AbstractCorr, B<:AbstractBC}
+function pv0_imp(pv0::T, pt01::T, pt02::T, pt03::T, B::AbstractBC; cv,L=1,theta1 = nothing, theta2 = nothing,real::Bool)::T where {T<:AbstractCorr}
     isnothing(theta1) && (theta1 = theta(pv0)[1])
     isnothing(theta2) && (theta2 = theta(pv0)[2])
-    imp =  pv0_imp(pv0.obs, pt01.obs, pt02.obs,
-                   pt03.obs, cv=cv, L=L,theta1=theta1, theta2=theta2,real = real)
+    imp =  pv0_imp(pv0.obs, pt01.obs, pt02.obs, pt03.obs, cv=cv, L=L,theta1=theta1, theta2=theta2,real = real)
     return ObsIO.__update__(pv0,obs=imp)
 end
 
 function pv0_imp(pv0::Corr{N,B,T}, pt01::Corr{N,B,T}, pt02::Corr{N,B,T}, pt03::Corr{N,B,T}; cv,L=1,theta1 = nothing, theta2 = nothing,real::Bool) where {N, B<:AbstractBC,T}
     isnothing(theta1) && (theta1 = theta(pv0)[1])
     isnothing(theta2) && (theta2 = theta(pv0)[2])
-    imp =  pv0_imp(pv0.obs, pt01.obs, pt02.obs,
-                   pt03.obs, cv=cv, L=L,theta1=theta1, theta2=theta2,real = real)
+    imp =  pv0_imp(pv0.obs, pt01.obs, pt02.obs, pt03.obs, cv=cv, L=L,theta1=theta1, theta2=theta2,real = real)
     return ObsIO.__update__(pv0,obs=imp)
 end
 
@@ -297,7 +292,7 @@ function pv0_imp(pv0::Corr{N,B,T}, pt0i::Corr{N,B,T}; cv, L=1, theta1 = nothing,
     isnothing(theta1) && (theta1 = theta(pv0)[1])
     isnothing(theta2) && (theta2 = theta(pv0)[2])
     if any(theta1[1]-theta2[1].!= theta1.-theta2)
-        error("[pv0_imp]: Cannot use T0i correlator. p_i != p_j. Use T01, T02 and T03")
+        throw(ArgumentError("[pv0_imp]: Cannot use T0i correlator. p_i != p_j. Use T01, T02 and T03"))
     end
     imp =  pv0_imp(pv0.obs, pt0i.obs, cv=cv, L=L,theta1=theta1[1], theta2=theta2[2],real = real)
     return ObsIO.__update__(pv0,obs=imp)

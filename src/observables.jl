@@ -1,32 +1,30 @@
 @doc raw"""
-    mpcac(a0p,pp [,ca], bnd::Boundary = open)
+    mpcac(a0p::AbstractArray, pp::AbstractArray [,ca], bnd::AbstractBC)
+    mpcac(a0p::Corr{N,BC,T},  pp::Corr{N,BC,T}  [,ca]) where {N,BC<:AbstractBC,T}
 
 Computes the effective PCAC mass associated to the correlators `a0p` and a `pp`
-according to the boundary condition `bnd`. If `ca` is given, it first improve
-the `a0p` correlator according to  `a0p-ca der_pp` and then computes the pcac mass.
-It uses the symmetryc derivatives where necessary.
+according to the boundary condition `bnd`. If `ca` is given, it first improves
+the `a0p` correlator using [`pa0_imp`](@ref),  then computes the pcac mass.
 
-## Output specifics
+## Output
 
-If `a0p` and/or `pp` are `AbstractCorr`, then according to `bnd` the code uses:
-   - `bnd == open`: the `obs` field where it strips the first and last component.
-     This because in OBC  the first and last component lay on the boundary and are `0`
-   - `bnd == periodic`: the `obs` field without modification
+If `a0p` and/or `pp` are `Corr{N,BC,T}`, then according to `BC` the code uses:
+   - `BC == Open`: the `obs` field where it strips the first and last component.
+     This because in Open Boundary Conditions, the first and last component lay on the boundary and are `0.0`
+   - `bnd == Periodic`: the `obs` field without modification
 
-See also [`sym_der`](@ref), [`Boundary`](@ref), [`pa0_imp`](@ref)
+See also [`sym_der`](@ref), [`pa0_imp`](@ref)
 """
-function mpcac(a0p::AbstractArray,pp::AbstractArray,::Type{BC}) where {BC<:AbstractBC}
+
+function mpcac(a0p::AbstractArray,pp::AbstractArray,BC::AbstractBC)
     der_a0p = sym_der(a0p,BC)
     return -der_a0p./(2 .*pp);
 end
 
-mpcac(a0p::Corr{2,Open,T},pp::Corr{2,Open,T}) where T =
-    mpcac(a0p.obs[2:end-1],pp.obs[2:end-1],Open)
-mpcac(a0p::Corr{2,Periodic,T},pp::Corr{2,Periodic,T}) where T =
-    mpcac(a0p.obs,pp.obs,Periodic)
+mpcac(a0p::Corr{N,Open,T},    pp::Corr{N,Open,T})     where {N,T} = mpcac(a0p.obs[2:end-1],pp.obs[2:end-1],Open())
+mpcac(a0p::Corr{N,Periodic,T},pp::Corr{N,Periodic,T}) where {N,T} = mpcac(a0p.obs,pp.obs,Periodic())
 
-mpcac(a0p,pp,ca,::Type{B})  where {B<:AbstractBC} =
-    mpcac(pa0_imp(a0p,pp,BC,ca=ca),pp)
+mpcac(a0p,pp,ca,B::AbstractBC) = mpcac(pa0_imp(a0p,pp,B,ca=ca),pp)
 
 @doc """
         meff(v,x0,::B where {B<:BC})
@@ -42,16 +40,12 @@ where `t=src(v)-i`.
 the last parameter used to discriminate between Open and Periodic Boundary conditions.
 """
 meff(v) = log.(abs.(v[1:end-1]./v[2:end]))
-meff(v,::Type{Open}) = meff(v)
-meff(v::T,bnd::Type{Open}) where T<:AbstractCorr =
-    meff(v.obs[2:end-1],bnd)
+meff(v,::Open) = meff(v)
+meff(v::AbstractCorr,bnd::Open) = meff(v.obs[2:end-1],bnd)
 
-meff(v,::Type{Periodic}) =
-    [log(abs(v[i]/v[i%length(v)+1])) for i in eachindex(v)]
-meff(v::T,bnd::Type{Periodic}) where T<:AbstractCorr = meff(v.obs,bnd)
-
-# meff(v,bnd::B where {B<:BC}) = meff(v,bnd)
-meff(v::Corr{N,BC,T}) where {N,BC<:AbstractBC,T} = meff(v,BC)
+meff(v,::Periodic) = [log(abs(v[i]/v[i%length(v)+1])) for i in eachindex(v)]
+meff(v::AbstractCorr,bnd::Periodic)  = meff(v.obs,bnd)
+meff(v::Corr{N,BC,T}) where {N,BC<:AbstractBC,T} = meff(v,BC())
 
 @doc raw"""
     RI(HtoL::T, H::T, L::T, EL::T, EH::T) where T
@@ -136,7 +130,7 @@ function __deduce_mass(HtoL::Corr{3,BC,T}, H::Corr{2,BC,T}, L::Corr{2,BC,T}) whe
     return h,sp,l
 end
 
-function _ratios(F::Function, HtoL::Corr{3,}, H::Corr{2},
+function _ratios(F::Function, HtoL::Corr{3}, H::Corr{2},
                 L::Corr{2}, EL::R, EH::R) where R
     # We expect the correlators to have the following mass content:
     # HtoL : (h,ls,l) where ls is the spectator quark

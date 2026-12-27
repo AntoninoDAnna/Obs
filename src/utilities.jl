@@ -4,7 +4,7 @@
 Compute the symmetryc derivative of `v` according to the boundary condition in `bnd`
 See also [`Boundary`](@ref)
 """
-function sym_der(v,::Type{Open})
+function sym_der(v,::Open)
     res = similar(v)
     for i in 2:lastindex(res)-1
         res[i] = 0.5 * (v[i+1]-v[i-1])
@@ -14,7 +14,7 @@ function sym_der(v,::Type{Open})
     return res
 end
 
-function sym_der(v,::Type{Periodic})
+function sym_der(v,::Periodic)
     res = similar(v)
     T = length(res)
     for i in eachindex(v)
@@ -40,7 +40,7 @@ symmetrize the correlator with respect to the source position `y0`
 
 See also [`Boundary`](@ref)
 """
-function sym_source(corr, y0, parity, ::Type{Open})
+function sym_source(corr, y0, parity, ::Open)
     T = lastindex(corr)
     is, ie = if T == 2y0
         1,T-1
@@ -53,7 +53,7 @@ function sym_source(corr, y0, parity, ::Type{Open})
     return res
 end
 
-function sym_source(corr,y0,parity,::Type{Periodic})
+function sym_source(corr,y0,parity,::Periodic)
     T = length(corr)
     res = zeros(typeof(corr[1]),div(T,2))
     y0 = y0+1
@@ -63,14 +63,13 @@ function sym_source(corr,y0,parity,::Type{Periodic})
     return res
 end
 
-sym_source(corr::AbstractCorr,y0,parity,::Type{Open}) = sym_source(corr.obs[2:end-1],y0,parity,Open)
-sym_source(corr::AbstractCorr,y0,parity,::Type{Periodic}) = sym_source(corr.obs,y0,parity,Periodic)
+sym_source(corr::AbstractCorr,y0,parity,b::Open) = sym_source(corr.obs[2:end-1],y0,parity,b)
+sym_source(corr::AbstractCorr,y0,parity,b::Periodic) = sym_source(corr.obs,y0,parity,b)
 
-sym_source(corr::AbstractCorr, parity,::Type{T}) where {T<:AbstractBC} =
-    sym_source(corr,ObsIO.src(corr),parity,T)
+sym_source(corr::AbstractCorr, parity,b::AbstractBC)= sym_source(corr,ObsIO.src(corr),parity,b)
 
 sym_source(corr::Corr{N,BC,T},parity) where {N, BC<:AbstractBC,T} =
-    sym_source(corr,ObsIO.src(corr),parity,BC)
+    sym_source(corr,ObsIO.src(corr),parity,BC())
 
 function get_average_point(C,n)
     P = C[1].points[n]
